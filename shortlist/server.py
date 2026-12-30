@@ -66,8 +66,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_request(self, *, write):
         try:
-            self.check_source(write)
             path = self.path.partition("?")[0]
+            self.check_source(write, static=not write and path in ASSETS)
             if path in ASSETS and not write:
                 filename, mime = ASSETS[path]
                 self.send(HTTPStatus.OK, (WEB / filename).read_bytes(), mime)
@@ -91,11 +91,15 @@ class Handler(BaseHTTPRequestHandler):
         except (sqlite3.Error, OSError):
             self.send(500, {"error": "Storage was unavailable. Check disk space and file access."})
 
-    def check_source(self, write):
+    def check_source(self, write, *, static):
         host = self.headers.get("Host")
         port = self.server.server_port
         if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
             raise Problem("Only local requests are permitted.", status=403)
+        # Browser extensions can mark a direct top-level navigation as cross-site.
+        # Static assets contain no user data. API reads and writes stay same-origin.
+        if static:
+            return
         if self.headers.get("Sec-Fetch-Site") not in (None, "none", "same-origin"):
             raise Problem("Open the app directly on this computer.", status=403)
         origin = self.headers.get("Origin")

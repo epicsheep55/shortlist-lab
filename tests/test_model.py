@@ -42,5 +42,22 @@ class RankingTests(unittest.TestCase):
         self.assertIsNone(rank(["Friendly team"], ["Python"])[0]["score"])
         self.assertEqual(rank(["Docker"], ["Python"])[0]["score"], 0)
 
+    def test_hebrew_and_mixed_listings(self):
+        text = "דרישות חובה:\n• Python ו־SQL\n• אנגלית\nלא נדרש Docker\nיתרון:\nAWS"
+        self.assertEqual(
+            {m.skill: m.preferred for m in extract(text, [])},
+            {"Python": False, "SQL": False, "English": False, "AWS": True},
+        )
+
+    def test_scope_resets_between_clauses(self):
+        text = "Python required, Kafka optional. No SQL required, Git is preferred."
+        self.assertEqual(
+            {m.skill: m.preferred for m in extract(text, [])},
+            {"Python": False, "Kafka": True, "Git": True},
+        )
+
+    def test_pdf_whitespace(self):
+        self.assertEqual(extract("Python" + " " * 15000 + "SQL", [])[1].skill, "SQL")
+
     def test_ordinary_verbs_do_not_count(self):
         self.assertEqual(extract("You go further. Take a rest.", []), [])

@@ -9,9 +9,10 @@ const modal = $("#modal");
 const emptyFilters = () => ({
   closed:false, stage:"", query:"", mode:"", pay:"", due:false, sort:"entered",
 });
+const preview = document.querySelector("#demo-data");
 let workspace = "demo";
 try {
-  if (localStorage.getItem("shortlist-space") === "personal") workspace = "personal";
+  if (!preview && localStorage.getItem("shortlist-space") === "personal") workspace = "personal";
 } catch { /* Storage is optional. */ }
 let state = {roles:[], revision:0, profile:{skills:[]}};
 let view = "pipeline", filters = emptyFilters(), selected = null, busy = false;
@@ -52,6 +53,18 @@ function fail(error) {
 }
 
 async function request(resource, payload) {
+  if (preview) {
+    if (resource !== "state") throw new Error("This preview is read-only.");
+    const data = JSON.parse(preview.textContent);
+    for (const role of data.roles) {
+      const date = new Date();
+      if (role.dueOffset != null) {
+        date.setDate(date.getDate() + role.dueOffset);
+        role.due = dateKey(date);
+      }
+    }
+    return data;
+  }
   let response;
   try {
     response = await fetch(uri(resource), payload ? {
@@ -127,6 +140,7 @@ function render() {
   $("#workspace").innerHTML = `<button class="space" data-do="space">${glyph("stack",16)}
       <span>${demo() ? "Demo workspace" : "My workspace"}</span>${glyph("down",14)}</button>
     <button class="icon-btn" data-do="data" aria-label="Backups and data" title="Backups and data">${glyph("download",19)}</button>`;
+  if (preview) $("#workspace").innerHTML = `<span class="space">${glyph("lock",15)}Read-only demo</span>`;
   const title = {pipeline:"Job pipeline",board:"Application board",agenda:"Agenda"}[view];
   document.title = title+" · Shortlist Lab";
   $("#intro").innerHTML = `<div class="headline"><div>
@@ -139,11 +153,16 @@ function render() {
     </div>
     <div class="actions">
       <button class="secondary" data-do="profile">${glyph("person",17)}My profile</button>
-      <button class="primary" data-do="add">${glyph("plus",19)}Add role</button>
+      ${preview ? `<button class="primary" data-do="method">${glyph("spark",18)}How it works</button>` : `<button class="primary" data-do="add">${glyph("plus",19)}Add role</button>`}
     </div></div>`;
   if (view === "pipeline") pipeline();
   else if (view === "board") board(active);
   else agenda(active);
+  if (preview) {
+    for (const element of document.querySelectorAll("[data-stage],[data-complete]")) element.disabled=true;
+    for (const element of document.querySelectorAll("[data-newstage],[data-edit]")) element.remove();
+    for (const element of document.querySelectorAll("[data-ticket]")) element.draggable=false;
+  }
   $("#footer").innerHTML = `<span>${glyph("lock",14)}Data stays on this computer. ${demo()?"Examples are fictional.":""}</span>
     <button data-do="method" class="link">How matching works ${glyph("info",14)}</button>`;
 }
@@ -306,6 +325,11 @@ function dialog(title, body, {wide=false, previous=0} = {}) {
     </div>
     <div id="error" class="error" role="alert" tabindex="-1" hidden></div>${body}`;
   if (!modal.open) modal.showModal();
+  if (preview) {
+    modal.querySelectorAll("[data-stage],#profile input,#profile textarea,#profile select").forEach(item => {item.disabled = true;});
+    modal.querySelectorAll("[data-edit],[data-remove],[data-complete],#profile .modal-actions").forEach(item => item.remove());
+    if (!modal.querySelector(".modal-actions > *")) modal.querySelector(".modal-actions")?.remove();
+  }
   modal.scrollTop = 0;
   $("#modal-title").focus({preventScroll:true});
 }
@@ -390,7 +414,7 @@ function editor(id, stage = "Saved") {
 function profile() {
   const data = state.profile;
   dialog("My profile", `<form id="profile"><div class="modal-body fields">
-    <p class="workspace-hint">${glyph("stack",15)}${demo()?"Demo workspace · sample profile":"My workspace · local settings"}</p>
+    <p class="workspace-hint">${glyph("stack",15)}${preview?"Read-only demo · run the local app to edit":demo()?"Demo workspace · sample profile":"My workspace · local settings"}</p>
     <label>Skills you can demonstrate
       <textarea dir="auto" rows="6" name="skills" placeholder="Python, SQL, customer support">${h(data.skills.join(", "))}</textarea>
     </label>
@@ -582,7 +606,7 @@ document.addEventListener("submit", async event => {
 let dragging = null;
 document.addEventListener("dragstart", event => {
   const ticket = event.target.closest("[data-ticket]");
-  if (ticket) {
+  if (ticket && !preview) {
     dragging = ticket.dataset.ticket;
     event.dataTransfer.effectAllowed="move";
     event.dataTransfer.setData("text/plain", dragging);
