@@ -14,6 +14,48 @@ class RankingTests(unittest.TestCase):
         for item in mentions:
             self.assertIn(item.quote, text)
 
+    def test_links_never_count_as_skills_or_change_preference(self):
+        for url in (
+            "https://example.org",
+            "http://jobs.example/SQL?bonus=Git",
+            "WWW.example.org/Java/bonus",
+            "https://example.org/python;bonus=AWS?ref=SQL#Docker",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(extract(url, []), [])
+                self.assertIsNone(rank([url], ["HTTP"])[0]["score"])
+                text = f"See {url} and write Python tools."
+                terms = extract(text, [])
+                self.assertEqual([(m.skill, m.preferred) for m in terms], [("Python", False)])
+                self.assertEqual(terms[0].quote, text)
+
+    def test_real_http_and_link_adjacent_to_a_sentence(self):
+        text = "Read https://example.org/bonus. Diagnose HTTP and HTTPS connections in Linux."
+        terms = extract(text, [])
+        self.assertEqual([m.skill for m in terms], ["HTTP", "Linux"])
+        self.assertTrue(all(m.quote == "Diagnose HTTP and HTTPS connections in Linux." for m in terms))
+
+    def test_compensation_prose_is_not_optional_experience(self):
+        for text in (
+            "You receive a signing bonus.\nExperience with Python and SQL.\nDocker.",
+            "We use Python and pay an annual bonus. SQL and Docker.",
+            "Our flexible plan offers a bonus.\nPython, SQL, Docker.",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    {m.skill: m.preferred for m in extract(text, [])},
+                    {"Python": False, "SQL": False, "Docker": False},
+                )
+
+    def test_inline_required_headings_end_optional_scope(self):
+        for heading in ("Required", "Core requirements", "Must-have", "דרישות חובה"):
+            with self.subTest(heading=heading):
+                text = f"Nice to have:\nAWS\n{heading}: Python\nSQL"
+                self.assertEqual(
+                    {m.skill: m.preferred for m in extract(text, [])},
+                    {"AWS": True, "Python": False, "SQL": False},
+                )
+
     def test_negation_and_optional_section(self):
         text = "No Java required.\nBonus skills:\n• AWS\n• Rust\nRequired:\n• Python\n• AWS"
         self.assertEqual(

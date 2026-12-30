@@ -97,7 +97,7 @@ def url_key(url: str) -> str:
         (key, value)
         for key, value in parse_qsl(parts.query, keep_blank_values=True)
         if not key.casefold().startswith("utm_")
-        and key.casefold() not in {"gclid", "fbclid", "ref", "source"}
+        and key.casefold() not in {"gclid", "fbclid", "ref", "source", "gh_src", "lever-source"}
     )
     # Keep fragment-router routes and posting IDs. Never fetch a submitted URL.
     fragment = parts.fragment if parts.fragment.startswith(("/", "!")) else ""

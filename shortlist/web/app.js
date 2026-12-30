@@ -11,6 +11,7 @@ import {
   dueRoles,
   filtered,
   learningPlan,
+  requestStageChange,
 } from "./logic.mjs";
 import { icon, logo, meter, waves } from "./art.mjs";
 
@@ -26,6 +27,7 @@ const emptyFilters = () => ({
   sort: "entered",
 });
 const preview = document.querySelector("#demo-data");
+const profileAction = preview ? "View profile" : "Edit profile";
 let workspace = "demo";
 try {
   if (!preview && localStorage.getItem("shortlist-space") === "personal") workspace = "personal";
@@ -85,8 +87,11 @@ async function request(resource, payload) {
   if (preview) {
     if (resource !== "state") throw new Error("This preview is read-only.");
     const data = JSON.parse(preview.textContent);
+    const opened = new Date();
     for (const role of data.roles) {
-      const date = new Date();
+      // Each synthetic role starts in a single sample stage on the preview day.
+      role.created = role.updated = role.history[0].at = opened.toISOString();
+      const date = new Date(opened);
       if (role.dueOffset != null) {
         date.setDate(date.getDate() + role.dueOffset);
         role.due = dateKey(date);
@@ -294,7 +299,7 @@ function showBrief() {
   if (!role) {
     $("#brief").innerHTML =
       `<div class="vacant">${glyph("spark", 28)}<h2>Skill analysis</h2><p>Choose a role to see matching skills, gaps and compensation.</p>
-      <button class="link" data-do="profile">Edit your profile ${glyph("right", 15)}</button></div>`;
+      <button class="link" data-do="profile">${profileAction} ${glyph("right", 15)}</button></div>`;
     return;
   }
   const { score, evidence } = role.match;
@@ -311,7 +316,7 @@ function showBrief() {
       ${
         score == null
           ? `<p class="muted">${!state.profile.skills.length ? "Add your skills to calculate a match." : "Paste a description containing recognized skills for a score."}</p>
-         <button class="link" ${!state.profile.skills.length ? 'data-do="profile"' : 'data-edit="' + role.id + '"'}>${!state.profile.skills.length ? "Edit profile" : "Edit role"} ${glyph("right", 16)}</button>`
+          <button class="link" ${!state.profile.skills.length ? 'data-do="profile"' : 'data-edit="' + role.id + '"'}>${!state.profile.skills.length ? profileAction : "Edit role"} ${glyph("right", 16)}</button>`
           : `${tags("Matched skills", matched, "yes")}${tags("Skill gaps", gaps, "gap")}
         <button class="link evidence-link" data-evidence="${role.id}">${glyph("doc", 16)}See match evidence ${glyph("right", 15)}</button>`
       }
@@ -452,7 +457,7 @@ function evidence(id) {
         .join("") || "<p>No recognized skills yet.</p>"
     }
     <p class="muted">These snippets are literal job text. Review any uncertain matches before acting.</p>
-    <button class="secondary wide" data-do="profile">Edit profile</button>
+    <button class="secondary wide" data-do="profile">${profileAction}</button>
   </div>`,
     { previous: role.id }
   );
@@ -632,12 +637,7 @@ function explain() {
 
 const updateRole = (id, change, notice) =>
   save({ action: "save", id: Number(id), role: { ...getRole(id), ...change } }, notice);
-function updateStage(id, stage) {
-  const role = getRole(id);
-  if (role && role.stage !== stage && stages.includes(stage)) {
-    updateRole(id, { stage }, "Moved to " + stage);
-  }
-}
+
 function navigate(key) {
   view = key;
   if (modal.open) modal.close();
@@ -748,7 +748,10 @@ document.addEventListener("change", (event) => {
     pipeline();
     $("#sort").focus();
   }
-  if (event.target.dataset.stage) updateStage(event.target.dataset.stage, event.target.value);
+  const control = event.target;
+  if (control.dataset.stage) {
+    requestStageChange(getRole(control.dataset.stage), control.value, updateRole, control);
+  }
 });
 
 const numeric = (value) => (value === "" ? null : Number(value));
@@ -813,7 +816,7 @@ document.addEventListener("drop", (event) => {
   if (!dragging) return;
   event.preventDefault();
   const lane = event.target.closest("[data-lane]");
-  if (lane) updateStage(dragging, lane.dataset.lane);
+  if (lane) requestStageChange(getRole(dragging), lane.dataset.lane, updateRole);
   clearDrag();
 });
 

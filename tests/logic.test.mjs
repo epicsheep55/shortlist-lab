@@ -9,6 +9,7 @@ import {
   range,
   escape,
   learningPlan,
+  requestStageChange,
 } from "../shortlist/web/logic.mjs";
 
 const base = {
@@ -54,6 +55,20 @@ test("search combines terms across fields", () => {
   assert.deepEqual(select({ closed: true }), [4]);
 });
 
+test("base listing status is independent of the currency and profile target", () => {
+  const jobs = [
+    { ...base, id: 1, base_min: null, base_max: null },
+    { ...base, id: 2, currency: "EUR", base_min: null, base_max: null, variable: 2500 },
+    { ...base, id: 3, base_min: 0, base_max: 0 },
+    { ...base, id: 4, currency: "EUR" },
+  ];
+  for (const settings of [profile, { currency: "USD", target: null }]) {
+    const ids = (pay) => filtered(jobs, { closed: false, query: "", pay }, settings).map((r) => r.id);
+    assert.deepEqual(ids("Base unknown"), [1, 2]);
+    assert.deepEqual(ids("Base listed"), [3, 4]);
+  }
+});
+
 test("commission and foreign currency never count toward base", () => {
   assert.equal(salarySignal(base, profile), "Below target");
   assert.equal(salarySignal({ ...base, base_max: 8500 }, profile), "Range overlaps target");
@@ -80,6 +95,28 @@ test("skill plan measures gains across scored open roles only", () => {
   assert.deepEqual(learningPlan([withGaps, covered, roles[0], { ...withGaps, stage: "Closed" }], profile), [
     { skill: "SQL", count: 1, meetingTarget: 0, gain: 25 },
   ]);
+});
+
+test("a stale stage write never leaves the requested stage on a native select", async () => {
+  const control = { value: "Interview" };
+  const save = async (id, patch) => {
+    assert.equal(control.value, "Saved");
+    assert.equal(id, 2);
+    assert.deepEqual(patch, { stage: "Interview" });
+    throw new Error("stale revision");
+  };
+  await assert.rejects(requestStageChange(roles[1], control.value, save, control), /stale revision/);
+  assert.equal(control.value, "Saved");
+  assert.equal(roles[1].stage, "Saved");
+});
+
+test("only a valid changed stage reaches the save callback", () => {
+  const writes = [];
+  const persist = (id, patch) => writes.push({ id, patch });
+  requestStageChange(roles[1], "Saved", persist);
+  requestStageChange(roles[1], "Bad", persist);
+  requestStageChange(roles[1], "Interview", persist);
+  assert.deepEqual(writes, [{ id: 2, patch: { stage: "Interview" } }]);
 });
 
 test("display text escapes markup and attribute delimiters", () => {

@@ -102,9 +102,28 @@ ALIASES = {
 }
 NAMES = {alias.casefold(): name for name, variants in ALIASES.items() for alias in (name, *variants)}
 PREFERRED = re.compile(
-    r"\b(?:nice[ -]to[ -]have|bonus|optional|extra credit|preferred|desirable|plus|advantage|יתרון|רצוי)\b",
+    r"\b(?:nice[ -]to[ -]haves?|bonus|optional|extra credit|preferred|desirable|plus|advantage|יתרון|רצוי)\b",
     re.IGNORECASE,
 )
+# Section state only changes at a heading. A passing mention of a benefit such
+# as "signing bonus" should never demote later requirements or the same clause.
+OPTIONAL_HEADING = re.compile(
+    r"(?:nice[ -]to[ -]haves?|bonus|optional|extra credit|preferred|desirable|יתרון|רצוי)"
+    r"(?: (?:skills?|qualifications?|requirements?|experience|criteria|points?))?",
+    re.IGNORECASE,
+)
+CORE_HEADING = re.compile(
+    r"(?:(?:minimum|basic|required|core|key|essential|mandatory|technical) )?"
+    r"(?:required|requirements?|must[ -]haves?|skills?|essentials?|qualifications?|"
+    r"criteria|experience|responsibilities|דרישות(?: חובה)?|חובה)",
+    re.IGNORECASE,
+)
+PAY_BONUS = re.compile(
+    r"\b(?:(?:signing|sign[ -]on|joining|referral|performance|cash|annual|quarterly|year[ -]end|"
+    r"retention|target|holiday) bonus|bonus (?:pay|plan|structure|scheme))\b",
+    re.IGNORECASE,
+)
+URL = re.compile(r"""\b(?:https?://|ftp://|www\.)[^\s<>"'()\[\]{}]+""", re.IGNORECASE)
 NEGATED = re.compile(
     r"\b(?:not (?:required|necessary|needed|essential|mandatory)|no need for|"
     r"no .{0,60}(?:required|necessary|needed)|don't need|do not (?:need|require)|"
@@ -147,21 +166,40 @@ def extract(text: str, known: list[str]) -> list[Mention]:
     return _extract(text, *_pattern(known))
 
 
+def _mask_url(match: re.Match) -> str:
+    # Preserve final sentence boundaries (and every offset) for source quotes.
+    url = match.group()
+    length = len(url.rstrip(".,;!?"))
+    return " " * length + url[length:]
+
+
+def _clauses(text: str):
+    """Split outside URLs. Each pair is (analysis text, literal source text)."""
+    masked = URL.sub(_mask_url, text)
+    start = 0
+    for split in SPLIT.finditer(masked):
+        yield masked[start : split.start()], text[start : split.start()]
+        start = split.end()
+    yield masked[start:], text[start:]
+
+
 def _extract(text, pattern, names) -> list[Mention]:
     found: dict[str, Mention] = {}
     optional_section = False
-    for raw in SPLIT.split(text):
-        line = raw.strip(" \t\r-*")
-        if not line or NEGATED.search(line):
+    for masked, source in _clauses(text):
+        line = masked.strip(" \t\r-*")
+        if not line:
             continue
-        matches = list(pattern.finditer(line))
-        if not matches and len(line) < 75:
-            if PREFERRED.search(line):
-                optional_section = True
-            elif REQUIRED.search(line) or line.endswith(":"):
-                optional_section = False
-        optional = bool(PREFERRED.search(line)) or (optional_section and not REQUIRED.search(line))
-        for match in matches:
+        heading = line.partition(":")[0].strip()
+        if OPTIONAL_HEADING.fullmatch(heading):
+            optional_section = True
+        elif CORE_HEADING.fullmatch(heading) or (len(line) < 75 and line.endswith(":")):
+            optional_section = False
+        if NEGATED.search(line):
+            continue
+        local_preference = PREFERRED.search(PAY_BONUS.sub("", line))
+        optional = bool(local_preference) or (optional_section and not REQUIRED.search(line))
+        for match in pattern.finditer(masked):
             actual = match.group()
             # Avoid scoring common verbs in job descriptions as programming languages.
             if actual.casefold() in ("go", "rust", "swift", "rest") and actual not in (
@@ -176,8 +214,9 @@ def _extract(text, pattern, names) -> list[Mention]:
                 continue
             if name not in found or (found[name].preferred and not optional):
                 start = max(match.start() - 75, 0)
-                end = min(match.end() + 105, len(line))
-                found[name] = Mention(name, line[start:end], optional)
+                end = min(match.end() + 105, len(source))
+                quote = source[start:end].strip(" \t\r-*")
+                found[name] = Mention(name, quote, optional)
     return list(found.values())
 
 

@@ -121,11 +121,15 @@ def read(path: Path, *, backup=False) -> dict:
 
 def _save(db, role, ident=None, *, previous=None) -> int:
     old = None
+    now = stamp()
     if ident is not None:
-        old = db.execute("SELECT payload FROM roles WHERE id=?", (ident,)).fetchone()
-        if old is None:
+        existing = db.execute("SELECT payload,updated FROM roles WHERE id=?", (ident,)).fetchone()
+        if existing is None:
             raise Problem("That role no longer exists.", status=404)
-        old = json.loads(old[0])
+        old = json.loads(existing["payload"])
+        # Keep later exports restorable even after a clock adjustment or import.
+        if _time(existing["updated"]) > _time(now):
+            now = existing["updated"]
     label = title_key(role)
     company, code = normalized(role["company"]), normalized(role["code"])
     link = url_key(role["url"])
@@ -138,13 +142,21 @@ def _save(db, role, ident=None, *, previous=None) -> int:
         ) ORDER BY id LIMIT 1""",
         (ident or 0, link, company, code, label, code),
     ).fetchone()
+    if link and not row:
+        # Workspaces from earlier versions may still index tracked posting URLs.
+        # Recheck those keys without rewriting existing or conflicting records.
+        legacy = db.execute(
+            "SELECT id, link FROM roles WHERE id <> ? "
+            "AND (instr(lower(link),'gh_src=') OR instr(lower(link),'lever-source='))",
+            (ident or 0,),
+        )
+        row = next((item for item in legacy if url_key(item["link"]) == link), None)
     if row:
         raise Problem(
             "This role is already tracked. Check its URL, company, title and posting ID.",
             status=409,
             duplicate=row["id"],
         )
-    now = stamp()
     values = (label, company, code, link, json.dumps(role, ensure_ascii=False))
     if old is None:
         if db.execute("SELECT COUNT(*) FROM roles").fetchone()[0] >= MAX_ROLES:
@@ -176,7 +188,7 @@ def _time(value):
         when = datetime.fromisoformat(value)
         if when.tzinfo is None:
             raise ValueError
-        return when.astimezone(UTC).isoformat(timespec="seconds")
+        return when.astimezone(UTC)
     except (ValueError, OverflowError):
         raise Problem("Invalid backup timestamp.") from None
 
@@ -196,16 +208,22 @@ def _restore(db, backup):
         logs = record.get("history")
         if not isinstance(logs, list) or not logs or len(logs) > 2000:
             raise Problem("Invalid or missing stage history.")
+        created, updated = _time(record.get("created")), _time(record.get("updated"))
+        last_change = created
         history = []
         for entry in logs:
             if obj(entry).get("stage") not in STAGES:
                 raise Problem("Invalid stage history.")
-            history.append({"stage": entry["stage"], "at": _time(entry.get("at"))})
+            changed = _time(entry.get("at"))
+            if not last_change <= changed <= updated:
+                raise Problem("Backup stage history is out of chronological order.")
+            history.append({"stage": entry["stage"], "at": changed.isoformat()})
+            last_change = changed
         if history[-1]["stage"] != role["stage"]:
             raise Problem("Backup history and current stage disagree.")
         previous = {
-            "created": _time(record.get("created")),
-            "updated": _time(record.get("updated")),
+            "created": created.isoformat(),
+            "updated": updated.isoformat(),
             "history": history,
         }
         _save(db, role, previous=previous)

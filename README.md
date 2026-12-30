@@ -4,6 +4,12 @@
 
 Shortlist Lab is a personal job tracker with a local text-ranking model. Paste a job description, see the exact sentences behind a match, then compare base pay separately from commission. Everything runs on your computer with Python and SQLite. There are no API keys, hosted services or background tasks.
 
+[**Open the interactive demo ↗**](https://epicsheep55.github.io/shortlist-lab/) · [Scoring method](docs/design.md) · [Offline preview](docs/index.html)
+
+![Shortlist Lab job pipeline with skill coverage, base pay, next actions and a selected job brief](docs/preview.png)
+
+**Try the public preview.** Search for **Morrow**, open the QA role and select **See match evidence**. Compare the requirements with the fictional profile. Switch to **Board** and **Agenda**. The preview is read-only. Run the local app to change stages, edit your profile or use a private workspace.
+
 ## Run locally
 
 Use Python 3.11 or later with SQLite support. From the repository root run
@@ -14,7 +20,7 @@ python -m shortlist
 
 Open [127.0.0.1:8311](http://127.0.0.1:8311/) in a browser. On Windows, `py -3 -m shortlist` also works. Press `Ctrl+C` in the terminal to stop. Use `python -m shortlist --port 8312 --data-dir .shortlist-alt` to try a separate directory. Keep any directory containing your own data outside version control.
 
-## One-minute walkthrough
+## One-minute walkthrough of the local app
 
 1. In **Demo workspace**, select **Fernbyte · AI Product Engineer**. Open **See match evidence** to compare each extracted skill with its source sentence. A missing requirement counts more than an optional one.
 2. Open **My profile**. **Skills to explore** estimates the average change in fit across scored open roles if you learned one missing skill. Try adding a skill to the fictional profile, save, then compare the result.

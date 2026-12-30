@@ -81,6 +81,15 @@ export function learningPlan(roles, profile) {
   return [...gains.values()].sort((a, b) => b.gain - a.gain || a.skill.localeCompare(b.skill));
 }
 
+// A native select changes before its change event. Keep the committed value
+// visible until the server accepts the write and the next render replaces it.
+export function requestStageChange(role, nextStage, persist, control) {
+  if (!role) return;
+  if (control) control.value = role.stage;
+  if (nextStage === role.stage || !stages.includes(nextStage)) return;
+  return persist(role.id, { stage: nextStage }, "Moved to " + nextStage);
+}
+
 export function dueRoles(roles, today = dateKey()) {
   return roles.filter((role) => role.stage !== "Closed" && role.due && role.due <= today);
 }
@@ -93,8 +102,10 @@ export function filtered(roles, filters, profile, today = dateKey()) {
     if (mode && mode !== role.mode) return false;
     if (stage && stage !== role.stage) return false;
     if (due && (!role.due || role.due > today)) return false;
-    if (pay && (pay === "Base listed" ? role.base_min == null : salarySignal(role, profile) !== pay))
-      return false;
+    // Listing status describes the posting, independent of currency and profile setup.
+    if (pay === "Base listed" || pay === "Base unknown") {
+      if ((role.base_min == null) !== (pay === "Base unknown")) return false;
+    } else if (pay && salarySignal(role, profile) !== pay) return false;
     const haystack = [
       role.title,
       role.company,
