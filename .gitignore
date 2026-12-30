@@ -1,0 +1,28 @@
+# Private data, SQLite journals and exports
+.shortlist/
+*.sqlite*
+*.db*
+shortlist-backup*.json
+.env
+.env.*
+*.log
+
+# Python tooling and generated files
+__pycache__/
+*.py[cod]
+.venv/
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Editor and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+node_modules/
