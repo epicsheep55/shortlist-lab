@@ -6,7 +6,12 @@ from pathlib import Path
 from shortlist.domain import Problem
 from shortlist.storage import command, initialize, read
 
-POST = dict(company="Ripple", title="Analyst", url="https://jobs.example/r/4?utm_source=test", description="SQL")
+POST = {
+    "company": "Ripple",
+    "title": "Analyst",
+    "url": "https://jobs.example/r/4?utm_source=test",
+    "description": "SQL",
+}
 
 
 class DatabaseTests(unittest.TestCase):
@@ -34,10 +39,16 @@ class DatabaseTests(unittest.TestCase):
 
     def test_invalid_salary_date_and_unsafe_link_never_commit(self):
         for fields in (
-            {"base_min": 500, "base_max": 400}, {"variable": -1}, {"base_min": True},
-            {"due": "2026-02-29", "action": "Send"}, {"due": "2027-01-01"},
-            {"url": "javascript:alert(1)"}, {"url": "https://a:b@example.org"},
-            {"url": "https://[x"}, {"stage": "deleted"}, {"title": "\u0000"},
+            {"base_min": 500, "base_max": 400},
+            {"variable": -1},
+            {"base_min": True},
+            {"due": "2026-02-29", "action": "Send"},
+            {"due": "2027-01-01"},
+            {"url": "javascript:alert(1)"},
+            {"url": "https://a:b@example.org"},
+            {"url": "https://[x"},
+            {"stage": "deleted"},
+            {"title": "\u0000"},
         ):
             with self.assertRaises(Problem):
                 self.save(**fields)

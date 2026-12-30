@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from contextlib import contextmanager
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from . import seed
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS history (
 
 
 def stamp():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @contextmanager
@@ -94,7 +94,13 @@ def read(path: Path, *, backup=False) -> dict:
     with connection(path) as db:
         revision, profile = _state(db)
         roles = [
-            dict(json.loads(row["payload"]), id=row["id"], created=row["created"], updated=row["updated"], history=[])
+            dict(
+                json.loads(row["payload"]),
+                id=row["id"],
+                created=row["created"],
+                updated=row["updated"],
+                history=[],
+            )
             for row in db.execute("SELECT * FROM roles ORDER BY id")
         ]
         lookup = {r["id"]: r for r in roles}
@@ -108,7 +114,7 @@ def read(path: Path, *, backup=False) -> dict:
     for archived in (False, True):
         subset = [r for r in roles if (r["stage"] == "Closed") == archived]
         scores = rank([r["description"] for r in subset], profile["skills"])
-        for role, score in zip(subset, scores):
+        for role, score in zip(subset, scores, strict=False):
             role["match"] = score
     return {"revision": revision, "profile": profile, "roles": roles}
 
@@ -135,7 +141,8 @@ def _save(db, role, ident=None, *, previous=None) -> int:
     if row:
         raise Problem(
             "This role is already tracked. Check its URL, company, title and posting ID.",
-            status=409, duplicate=row["id"],
+            status=409,
+            duplicate=row["id"],
         )
     now = stamp()
     values = (label, company, code, link, json.dumps(role, ensure_ascii=False))
@@ -169,7 +176,7 @@ def _time(value):
         when = datetime.fromisoformat(value)
         if when.tzinfo is None:
             raise ValueError
-        return when.astimezone(timezone.utc).isoformat(timespec="seconds")
+        return when.astimezone(UTC).isoformat(timespec="seconds")
     except (ValueError, OverflowError):
         raise Problem("Invalid backup timestamp.") from None
 
@@ -196,7 +203,11 @@ def _restore(db, backup):
             history.append({"stage": entry["stage"], "at": _time(entry.get("at"))})
         if history[-1]["stage"] != role["stage"]:
             raise Problem("Backup history and current stage disagree.")
-        previous = {"created": _time(record.get("created")), "updated": _time(record.get("updated")), "history": history}
+        previous = {
+            "created": _time(record.get("created")),
+            "updated": _time(record.get("updated")),
+            "history": history,
+        }
         _save(db, role, previous=previous)
 
 

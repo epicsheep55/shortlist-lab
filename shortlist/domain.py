@@ -1,6 +1,5 @@
 """Validation and identity resolution, shared across editor and JSON imports."""
 
-import re
 import unicodedata
 from datetime import date
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -97,7 +96,8 @@ def url_key(url: str) -> str:
     args = sorted(
         (key, value)
         for key, value in parse_qsl(parts.query, keep_blank_values=True)
-        if not key.casefold().startswith("utm_") and key.casefold() not in {"gclid", "fbclid", "ref", "source"}
+        if not key.casefold().startswith("utm_")
+        and key.casefold() not in {"gclid", "fbclid", "ref", "source"}
     )
     # Keep fragment-router routes and posting IDs. Never fetch a submitted URL.
     fragment = parts.fragment if parts.fragment.startswith(("/", "!")) else ""

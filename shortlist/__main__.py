@@ -9,7 +9,9 @@ from .server import LocalServer
 def main():
     parser = argparse.ArgumentParser(description="Run Shortlist Lab locally")
     parser.add_argument("--port", type=int, default=8311, help="Loopback port (default 8311)")
-    parser.add_argument("--data-dir", type=Path, default=Path(".shortlist"), help="Directory for local databases")
+    parser.add_argument(
+        "--data-dir", type=Path, default=Path(".shortlist"), help="Directory for local databases"
+    )
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("choose a port from 1 through 65535")

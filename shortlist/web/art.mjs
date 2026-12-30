@@ -1,8 +1,9 @@
-import {escape as esc} from "./logic.mjs";
+import { escape as esc } from "./logic.mjs";
 
 const paths = {
   rows: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M3 15h18M9 4v16"/>',
-  columns: '<rect x="3" y="4" width="5" height="16" rx="1.4"/><rect x="10" y="4" width="4" height="11" rx="1.4"/><rect x="16" y="4" width="5" height="14" rx="1.4"/>',
+  columns:
+    '<rect x="3" y="4" width="5" height="16" rx="1.4"/><rect x="10" y="4" width="4" height="11" rx="1.4"/><rect x="16" y="4" width="5" height="14" rx="1.4"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M7 3v4M17 3v4M8 15l2 2 5-4"/>',
   plus: '<path d="M12 4v16M4 12h16"/>',
   minus: '<path d="M4 12h16"/>',
@@ -32,40 +33,113 @@ const paths = {
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/>',
   trash: '<path d="M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7"/>',
 };
-export const icon = (name, size = 18) => '<svg class="ico" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';
+export const icon = (name, size = 18) =>
+  '<svg class="ico" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="' +
+  size +
+  '" height="' +
+  size +
+  '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  paths[name] +
+  "</svg>";
 
 const badges = {
-  Fernbyte: ["#174d37","#d6fa8d",'<path d="M8 19C8 9 20 6 29 7c0 13-6 21-16 19l10-13-13 12Q8 23 8 19Z"/><path d="m8 27 8-8-6 10Z"/>'],
-  Morrow: ["#8855d6","#f5efff",'<path d="M6 26V12a3 3 0 0 1 5-2l7 7 7-7a3 3 0 0 1 5 2v14h-6v-8l-6 6-6-6v8Z"/>'],
-  Kiteframe: ["#ffb071","#452201",'<path d="m6 17 15-11-4 10 13-3-15 17 2-10Z"/>'],
-  Pollenworks: ["#f7de68","#514209",'<g transform="translate(18 18)">'+Array.from({length:8},(_,i)=>'<ellipse rx="2.3" ry="5.4" cy="-7.4" transform="rotate('+i*45+')"/>').join("")+'</g>'],
-  "Orbit Loom": ["#305fd9","#e3f3fe",'<circle cx="18" cy="18" r="6"/><ellipse cx="18" cy="18" rx="14" ry="7.6" stroke="#e3f3fe" fill="none" stroke-width="2.2" transform="rotate(-38 18 18)"/>'],
-  "Tandem Cove": ["#ffc8ce","#a43147",'<path d="M6 8h24v6h-9v14h-6V14H6z"/>'],
-  "North Atlas": ["#15505d","#d7f2ee",'<path d="m5 28 9-19 4 9 5-12 8 22Zm11 0h7l-4-7Z"/>'],
-  Gladeform: ["#bddf91","#23562f",'<path d="M6 18h12v12C10 30 6 26 6 18ZM18 18V6h12c0 8-4 12-12 12ZM6 6c8 0 12 4 12 12C10 18 6 14 6 6Z"/>'],
-  "Ember Dock": ["#ce5133","#fee9bd",'<path d="M19 4C19 15 8 14 8 23a10 9 0 0 0 20-1C28 16 22 9 19 4Z"/>'],
-  Tidepost: ["#c7e1fd","#1950ac",'<path d="M5 17Q11 6 18 11t13-1v6Q24 22 18 17T5 23Zm0 8q6-10 13-5t13-1v6Q24 31 18 26T5 31Z"/>'],
+  Fernbyte: [
+    "#174d37",
+    "#d6fa8d",
+    '<path d="M8 19C8 9 20 6 29 7c0 13-6 21-16 19l10-13-13 12Q8 23 8 19Z"/><path d="m8 27 8-8-6 10Z"/>',
+  ],
+  Morrow: [
+    "#8855d6",
+    "#f5efff",
+    '<path d="M6 26V12a3 3 0 0 1 5-2l7 7 7-7a3 3 0 0 1 5 2v14h-6v-8l-6 6-6-6v8Z"/>',
+  ],
+  Kiteframe: ["#ffb071", "#452201", '<path d="m6 17 15-11-4 10 13-3-15 17 2-10Z"/>'],
+  Pollenworks: [
+    "#f7de68",
+    "#514209",
+    '<g transform="translate(18 18)">' +
+      Array.from(
+        { length: 8 },
+        (_, i) => '<ellipse rx="2.3" ry="5.4" cy="-7.4" transform="rotate(' + i * 45 + ')"/>'
+      ).join("") +
+      "</g>",
+  ],
+  "Orbit Loom": [
+    "#305fd9",
+    "#e3f3fe",
+    '<circle cx="18" cy="18" r="6"/><ellipse cx="18" cy="18" rx="14" ry="7.6" stroke="#e3f3fe" fill="none" stroke-width="2.2" transform="rotate(-38 18 18)"/>',
+  ],
+  "Tandem Cove": ["#ffc8ce", "#a43147", '<path d="M6 8h24v6h-9v14h-6V14H6z"/>'],
+  "North Atlas": ["#15505d", "#d7f2ee", '<path d="m5 28 9-19 4 9 5-12 8 22Zm11 0h7l-4-7Z"/>'],
+  Gladeform: [
+    "#bddf91",
+    "#23562f",
+    '<path d="M6 18h12v12C10 30 6 26 6 18ZM18 18V6h12c0 8-4 12-12 12ZM6 6c8 0 12 4 12 12C10 18 6 14 6 6Z"/>',
+  ],
+  "Ember Dock": ["#ce5133", "#fee9bd", '<path d="M19 4C19 15 8 14 8 23a10 9 0 0 0 20-1C28 16 22 9 19 4Z"/>'],
+  Tidepost: [
+    "#c7e1fd",
+    "#1950ac",
+    '<path d="M5 17Q11 6 18 11t13-1v6Q24 22 18 17T5 23Zm0 8q6-10 13-5t13-1v6Q24 31 18 26T5 31Z"/>',
+  ],
 };
 
 export function logo(company, sample) {
   const badge = sample && Object.hasOwn(badges, company) && badges[company];
-  if (!badge) return '<span aria-hidden="true" class="logo initials">'+esc(company.slice(0,2).toUpperCase())+'</span>';
-  const [bg,fg,shape] = badge;
-  return '<svg aria-hidden="true" class="logo" viewBox="0 0 36 36" fill="'+fg+'"><rect width="36" height="36" rx="10" fill="'+bg+'"/>'+shape+'</svg>';
+  if (!badge)
+    return (
+      '<span aria-hidden="true" class="logo initials">' + esc(company.slice(0, 2).toUpperCase()) + "</span>"
+    );
+  const [bg, fg, shape] = badge;
+  return (
+    '<svg aria-hidden="true" class="logo" viewBox="0 0 36 36" fill="' +
+    fg +
+    '"><rect width="36" height="36" rx="10" fill="' +
+    bg +
+    '"/>' +
+    shape +
+    "</svg>"
+  );
 }
 
 export function meter(score) {
   const count = 60;
   let ticks = "";
-  for (let i=0; i<count; i++) {
-    const active = score != null && i < Math.round(count * score / 100);
-    ticks += '<path transform="rotate('+i*360/count+' 60 60)" d="M60 4v10" stroke="'+(active ? "#cff699" : "#477767")+'"/>';
+  for (let i = 0; i < count; i++) {
+    const active = score != null && i < Math.round((count * score) / 100);
+    ticks +=
+      '<path transform="rotate(' +
+      (i * 360) / count +
+      ' 60 60)" d="M60 4v10" stroke="' +
+      (active ? "#cff699" : "#477767") +
+      '"/>';
   }
-  return '<div class="meter"><svg aria-hidden="true" viewBox="0 0 120 120" stroke-width="2.6" stroke-linecap="round">'+ticks+'</svg><strong>'+
-    (score == null ? "—" : score+'<small>%</small>')+'</strong></div>';
+  return (
+    '<div class="meter"><svg aria-hidden="true" viewBox="0 0 120 120" stroke-width="2.6" stroke-linecap="round">' +
+    ticks +
+    "</svg><strong>" +
+    (score == null ? "—" : score + "<small>%</small>") +
+    "</strong></div>"
+  );
 }
 
 export function waves() {
-  const curves = Array.from({length:23},(_,i) => '<path d="M-20 '+(115+i*4)+' C100 '+(5+i*10)+' 200 '+(200-i*2)+' 390 '+(12+i*7)+'"/>').join("");
-  return '<svg aria-hidden="true" class="waves" viewBox="0 0 360 165" fill="none" stroke="currentColor" stroke-width=".7" preserveAspectRatio="none">'+curves+'</svg>';
+  const curves = Array.from(
+    { length: 23 },
+    (_, i) =>
+      '<path d="M-20 ' +
+      (115 + i * 4) +
+      " C100 " +
+      (5 + i * 10) +
+      " 200 " +
+      (200 - i * 2) +
+      " 390 " +
+      (12 + i * 7) +
+      '"/>'
+  ).join("");
+  return (
+    '<svg aria-hidden="true" class="waves" viewBox="0 0 360 165" fill="none" stroke="currentColor" stroke-width=".7" preserveAspectRatio="none">' +
+    curves +
+    "</svg>"
+  );
 }

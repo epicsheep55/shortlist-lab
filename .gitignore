@@ -1,5 +1,6 @@
 # Private data, SQLite journals and exports
 .shortlist/
+.shortlist-*/
 *.sqlite*
 *.db*
 shortlist-backup*.json

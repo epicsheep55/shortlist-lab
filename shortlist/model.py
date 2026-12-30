@@ -102,19 +102,23 @@ ALIASES = {
 }
 NAMES = {alias.casefold(): name for name, variants in ALIASES.items() for alias in (name, *variants)}
 PREFERRED = re.compile(
-    r"\b(?:nice[ -]to[ -]have|bonus|optional|extra credit|preferred|desirable|plus|advantage|יתרון|רצוי)\b", re.I
+    r"\b(?:nice[ -]to[ -]have|bonus|optional|extra credit|preferred|desirable|plus|advantage|יתרון|רצוי)\b",
+    re.IGNORECASE,
 )
 NEGATED = re.compile(
     r"\b(?:not (?:required|necessary|needed|essential|mandatory)|no need for|"
     r"no .{0,60}(?:required|necessary|needed)|don't need|do not (?:need|require)|"
-    r"לא חובה|לא נדרשת?|אין צורך)\b", re.I
+    r"לא חובה|לא נדרשת?|אין צורך)\b",
+    re.IGNORECASE,
 )
-REQUIRED = re.compile(r"\b(?:required|requirements?|must[ -]have|essentials?|qualifications?|דרישות|חובה)\b", re.I)
+REQUIRED = re.compile(
+    r"\b(?:required|requirements?|must[ -]have|essentials?|qualifications?|דרישות|חובה)\b", re.IGNORECASE
+)
 # Avoid nested whitespace repetitions. Long blank runs are common in pasted PDFs.
 SPLIT = re.compile(
     r"[\n;•]+|(?<=[.!?])\s+|\b(?:but|whereas|אבל)\s+|"
     r"(?:(?<=required)|(?<=optional)|(?<=preferred)|(?<=חובה)|(?<=יתרון)),",
-    re.I
+    re.IGNORECASE,
 )
 
 
@@ -128,7 +132,7 @@ def _pattern(known: list[str]) -> tuple[re.Pattern, dict[str, str]]:
     for skill in known:
         names.setdefault(skill.casefold(), skill)
     terms = "|".join(re.escape(x) for x in sorted(names, key=len, reverse=True))
-    return re.compile(r"(?<![\w#+])(?:" + terms + r")(?![\w#+])", re.I), names
+    return re.compile(r"(?<![\w#+])(?:" + terms + r")(?![\w#+])", re.IGNORECASE), names
 
 
 @dataclass(frozen=True)
@@ -160,7 +164,12 @@ def _extract(text, pattern, names) -> list[Mention]:
         for match in matches:
             actual = match.group()
             # Avoid scoring common verbs in job descriptions as programming languages.
-            if actual.casefold() in ("go", "rust", "swift", "rest") and actual not in ("Go", "Rust", "Swift", "REST"):
+            if actual.casefold() in ("go", "rust", "swift", "rest") and actual not in (
+                "Go",
+                "Rust",
+                "Swift",
+                "REST",
+            ):
                 continue
             name = names.get(actual.casefold())
             if not name:
@@ -190,17 +199,21 @@ def rank(descriptions: list[str], profile: list[str]) -> list[dict]:
             idf = 1 + math.log((len(docs) + 1) / (frequencies[mention.skill] + 1))
             value = idf * (0.5 if mention.preferred else 1.0)
             matched = mention.skill.casefold() in known
-            evidence.append({
-                "skill": mention.skill,
-                "matched": matched,
-                "quote": mention.quote,
-                "preferred": mention.preferred,
-                "weight": round(value, 4),
-            })
+            evidence.append(
+                {
+                    "skill": mention.skill,
+                    "matched": matched,
+                    "quote": mention.quote,
+                    "preferred": mention.preferred,
+                    "weight": round(value, 4),
+                }
+            )
             weight += value
             covered += value if matched else 0
-        result.append({
-            "score": round(100 * covered / weight) if weight and known else None,
-            "evidence": evidence,
-        })
+        result.append(
+            {
+                "score": round(100 * covered / weight) if weight and known else None,
+                "evidence": evidence,
+            }
+        )
     return result
